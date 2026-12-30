@@ -1,0 +1,26 @@
+name: Build APK
+on: [workflow_dispatch, push]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q ultron-uz.zip
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: |
+          rustup target add aarch64-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;27.2.12479018" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - run: npm ci && npm run build:tauri
+        working-directory: frontend
+      - run: |
+          chmod +x src-tauri/gen/android/gradlew
+          ../frontend/node_modules/.bin/tauri android build --apk --debug --target aarch64
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultron-apk
+          path: android/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
